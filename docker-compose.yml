@@ -1,0 +1,40 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: tipit-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: tipit_root
+      MYSQL_DATABASE: tipit
+      MYSQL_USER: tipit
+      MYSQL_PASSWORD: tipit_secret
+    ports:
+      - "3306:3306"
+    volumes:
+      - tipit_mysql_data:/var/lib/mysql
+      - ./backend/sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-utipit", "-ptipit_secret"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tipit-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: mysql+pymysql://tipit:tipit_secret@mysql:3306/tipit
+      SECRET_KEY: tipit-dev-secret-change-me
+      CORS_ORIGINS: "*"
+      SEED_DATA: "true"
+    ports:
+      - "8000:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  tipit_mysql_data:
